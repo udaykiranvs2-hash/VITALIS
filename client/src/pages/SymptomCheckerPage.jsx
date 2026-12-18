@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
-import { submitSymptomCheck, fetchSymptomHistory } from '../api/api.js';
+import { submitSymptomCheck, fetchSymptomHistory, fetchSymptomCatalog } from '../api/api.js';
 import Loader from '../components/Loader.jsx';
 import Toast from '../components/Toast.jsx';
-import { ArrowRight, ArrowLeft, ShieldCheck, Check, CheckCircle2, Sparkles, RotateCcw, AlertTriangle } from 'lucide-react';
+import SymptomAssessmentDetails from '../components/SymptomAssessmentDetails.jsx';
+import SymptomHistoryPanel from '../components/SymptomHistoryPanel.jsx';
+import { ArrowRight, ArrowLeft, ShieldCheck, Check, Sparkles, RotateCcw } from 'lucide-react';
 import '../styles/symptom-checker.css';
 
 const initialForm = {
@@ -30,6 +32,17 @@ function SymptomCheckerPage() {
   const [viewMode, setViewMode] = useState('new'); // 'new' or 'history'
   const [historyList, setHistoryList] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [symptomCatalog, setSymptomCatalog] = useState([]);
+
+  useEffect(() => {
+    fetchSymptomCatalog()
+      .then((res) => {
+        if (Array.isArray(res.data?.symptoms)) {
+          setSymptomCatalog(res.data.symptoms);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (viewMode === 'history') {
@@ -61,6 +74,29 @@ function SymptomCheckerPage() {
   const setStress = (stressValue) => {
     setForm({ ...form, stressLevel: stressValue });
   };
+
+  const addSymptomChip = (label) => {
+    const existing = form.symptoms
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!existing.some((s) => s.toLowerCase() === label.toLowerCase())) {
+      setForm({ ...form, symptoms: [...existing, label].join(', ') });
+    }
+  };
+
+  const currentSymptomToken = form.symptoms.split(',').pop()?.trim().toLowerCase() || '';
+  const suggestedSymptoms = symptomCatalog
+    .filter((item) => {
+      const alreadyAdded = form.symptoms
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .includes(item.label.toLowerCase());
+      if (alreadyAdded) return false;
+      if (!currentSymptomToken) return false;
+      return item.label.toLowerCase().includes(currentSymptomToken);
+    })
+    .slice(0, 8);
 
   const handleNext = (e) => {
     if (e) e.preventDefault();
@@ -111,6 +147,27 @@ function SymptomCheckerPage() {
     setViewMode('new');
   };
 
+  const handleReopenCheck = (item) => {
+    setForm({
+      ...initialForm,
+      age: item.demographics?.age ? String(item.demographics.age) : initialForm.age,
+      gender: item.demographics?.gender || initialForm.gender,
+      duration: item.symptoms?.duration || initialForm.duration,
+      severity: item.symptoms?.severity || initialForm.severity,
+      symptoms: item.symptoms?.symptomsList || '',
+      medicalHistory: item.symptoms?.medicalHistory || '',
+      allergies: item.symptoms?.allergies || '',
+      medications: item.symptoms?.medications || '',
+      activityLevel: item.symptoms?.lifestyle?.activityLevel || initialForm.activityLevel,
+      sleepHours: item.symptoms?.lifestyle?.sleepHours || initialForm.sleepHours,
+      stressLevel: item.symptoms?.lifestyle?.stressLevel || initialForm.stressLevel,
+      lifestyleNotes: item.symptoms?.lifestyle?.notes || ''
+    });
+    setResult(null);
+    setStep(2);
+    setViewMode('new');
+  };
+
   // Calculating stepper progress line percentage
   const progressPercent = ((step - 1) / 3) * 100;
 
@@ -143,36 +200,14 @@ function SymptomCheckerPage() {
 
       {viewMode === 'history' ? (
         <div className="symptom-history-view">
-          <h2 style={{ marginBottom: '1.5rem' }}>Past Assessments</h2>
-          {loadingHistory ? (
-            <div style={{ padding: '2rem', textAlign: 'center' }}><Loader label="Loading history..." /></div>
-          ) : historyList.length === 0 ? (
-            <p style={{ color: 'var(--muted)', textAlign: 'center', padding: '3rem', background: 'var(--surface)', borderRadius: '16px' }}>No past assessments found.</p>
-          ) : (
-            <div className="history-list" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {historyList.map((item) => (
-                <div key={item.id} className="symptom-card" style={{ padding: '1.5rem', borderRadius: '16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '1rem' }}>
-                    <h3 style={{ margin: 0, color: 'var(--primary)', fontSize: '1.15rem' }}>{item.ai_assessment?.possibleConditions?.[0] || 'Assessment'}</h3>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-                      {new Date(item.created_at).toLocaleDateString()} {new Date(item.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                    </span>
-                  </div>
-                  <p style={{ margin: '0 0 1rem 0', color: 'var(--text)', fontSize: '0.95rem' }}>
-                    <strong>Symptoms:</strong> {item.symptoms?.symptomsList}
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.85rem', flexWrap: 'wrap' }}>
-                    <span style={{ padding: '0.35rem 0.85rem', background: 'var(--surface-strong)', borderRadius: '20px', fontWeight: 500, border: item.severity_level === 'emergency' ? '1px solid var(--danger)' : '1px solid transparent' }}>
-                      Severity: <strong style={{ color: item.severity_level === 'emergency' ? 'var(--danger)' : 'inherit' }}>{item.severity_level}</strong>
-                    </span>
-                    <span style={{ padding: '0.35rem 0.85rem', background: 'var(--surface-strong)', borderRadius: '20px', fontWeight: 500 }}>
-                      Specialist: <strong>{item.ai_assessment?.suggestedSpecialist || 'General'}</strong>
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <h2 style={{ marginBottom: '1rem' }}>Past Assessments</h2>
+          <SymptomHistoryPanel
+            historyList={historyList}
+            loading={loadingHistory}
+            onHistoryChange={setHistoryList}
+            onReopenCheck={handleReopenCheck}
+            onToast={setToast}
+          />
         </div>
       ) : (
         <>
@@ -228,92 +263,7 @@ function SymptomCheckerPage() {
                 </button>
               </div>
 
-          {result.emergencyWarning ? (
-            <div className="emergency-banner" style={{ background: 'rgba(218, 68, 83, 0.12)', border: '1px solid rgba(218, 68, 83, 0.3)', borderRadius: '16px', padding: '1.25rem', color: 'var(--danger)', display: 'flex', gap: '0.85rem' }}>
-              <AlertTriangle size={24} style={{ flexShrink: 0 }} />
-              <div>
-                <strong style={{ fontSize: '1.05rem' }}>{result.emergencyWarning.headline}</strong>
-                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.92rem' }}>{result.emergencyWarning.message}</p>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="result-grid">
-            <article>
-              <h3 style={{ fontSize: '0.9rem', color: 'var(--muted)', margin: '0 0 0.5rem 0' }}>POSSIBLE CONDITIONS</h3>
-              <ul style={{ paddingLeft: '1.2rem', margin: 0 }}>
-                {result.possibleConditions?.map((condition, index) => (
-                  <li key={index} style={{ fontWeight: 600, color: 'var(--text)', marginBottom: '0.25rem' }}>{condition}</li>
-                ))}
-              </ul>
-            </article>
-            <article>
-              <h3 style={{ fontSize: '0.9rem', color: 'var(--muted)', margin: '0 0 0.5rem 0' }}>CONFIDENCE</h3>
-              <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--primary)', margin: 0 }}>{result.confidence}</p>
-            </article>
-            <article>
-              <h3 style={{ fontSize: '0.9rem', color: 'var(--muted)', margin: '0 0 0.5rem 0' }}>SEVERITY LEVEL</h3>
-              <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text)', margin: 0, textTransform: 'capitalize' }}>{result.severityLevel || form.severity}</p>
-            </article>
-            <article>
-              <h3 style={{ fontSize: '0.9rem', color: 'var(--muted)', margin: '0 0 0.5rem 0' }}>SUGGESTED SPECIALIST</h3>
-              <p style={{ fontWeight: 600, color: 'var(--text)', margin: 0 }}>{result.suggestedSpecialist || 'General Physician'}</p>
-            </article>
-          </div>
-
-          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '16px', padding: '1.25rem' }}>
-            <h3 style={{ fontSize: '1rem', color: '#166534', margin: '0 0 0.75rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <CheckCircle2 size={18} color="#16a34a" /> Symptom Summary & Body Insights
-            </h3>
-            <ul style={{ paddingLeft: '1.25rem', margin: 0, color: '#1e293b' }}>
-              {(result.summaryPoints && result.summaryPoints.length > 0
-                ? result.summaryPoints
-                : [
-                    `You are currently experiencing ${Array.isArray(form.symptoms) ? form.symptoms.join(', ') : form.symptoms || 'symptoms'} for ${form.duration} with ${form.severity} severity.`,
-                    'Your body is actively working to manage your health and restore your natural metabolic balance.',
-                    'Prioritizing rest and proper care now will support your body\'s natural recovery process.'
-                  ]
-              ).map((item, index) => (
-                <li key={index} style={{ marginBottom: '0.45rem', lineHeight: '1.55' }}>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '16px', padding: '1.25rem' }}>
-            <h3 style={{ fontSize: '1rem', color: '#1e40af', margin: '0 0 0.75rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <ShieldCheck size={18} color="#2563eb" /> Prevention Steps & Daily Precautions
-            </h3>
-            <ul style={{ paddingLeft: '1.25rem', margin: 0, color: '#1e293b' }}>
-              {(result.preventionSteps && result.preventionSteps.length > 0
-                ? result.preventionSteps
-                : [
-                    'Drink plenty of warm fluids (water, herbal teas, or clear broths) throughout the day to stay well-hydrated.',
-                    'Prioritize 7 to 8 hours of quiet, restful sleep every night to rebuild immune strength.',
-                    'Avoid cold drafts, heavy or fried foods, and intense physical strain while recovering.',
-                    'Practice good personal hygiene and wash hands frequently with soap and water.'
-                  ]
-              ).map((item, index) => (
-                <li key={index} style={{ marginBottom: '0.45rem', lineHeight: '1.55' }}>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div style={{ background: 'var(--surface-strong)', borderRadius: '16px', padding: '1.25rem' }}>
-            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem 0' }}>Recommended Next Steps</h3>
-            <ul style={{ paddingLeft: '1.25rem', margin: 0, color: 'var(--text)' }}>
-              {result.nextSteps?.map((item, index) => (
-                <li key={index} style={{ marginBottom: '0.4rem' }}>{item}</li>
-              ))}
-            </ul>
-          </div>
-
-          <p style={{ fontSize: '0.82rem', color: 'var(--muted)', fontStyle: 'italic', margin: 0 }}>
-            * Disclaimer: {result.disclaimer || 'This AI tool provides educational health guidance and is not a substitute for professional medical diagnosis.'}
-          </p>
+              <SymptomAssessmentDetails assessment={result} onToast={setToast} />
             </div>
             )
           ) : (
@@ -434,6 +384,28 @@ function SymptomCheckerPage() {
                     rows={4}
                     required
                   />
+                  {suggestedSymptoms.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.5rem' }}>
+                      {suggestedSymptoms.map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => addSymptomChip(item.label)}
+                          style={{
+                            padding: '0.25rem 0.65rem',
+                            borderRadius: '999px',
+                            border: '1px solid rgba(37, 99, 235, 0.3)',
+                            background: 'rgba(37, 99, 235, 0.08)',
+                            color: 'var(--primary)',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          + {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-field form-group-full">

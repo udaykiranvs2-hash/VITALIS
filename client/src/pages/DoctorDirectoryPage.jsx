@@ -54,7 +54,17 @@ const indiaLocations = {
   "West Bengal": ["Kolkata", "Howrah", "Darjeeling", "Siliguri", "Asansol"]
 };
 
-const specialties = ['Cardiologist', 'Dermatologist', 'Neurologist', 'Pediatrician', 'Orthopedic'];
+const specialties = [
+  'General Physician',
+  'Cardiologist',
+  'Pulmonologist',
+  'Gastroenterologist',
+  'ENT Specialist',
+  'Dermatologist',
+  'Neurologist',
+  'Pediatrician',
+  'Orthopedic'
+];
 const languages = ['English', 'Hindi', 'Tamil', 'Telugu', 'Marathi', 'Mandarin', 'Spanish'];
 const maxFees = [500, 1000, 1500, 2000, 5000];
 const sortOptions = ['Relevance', 'Rating', 'Fee: Low to High', 'Fee: High to Low', 'Experience'];

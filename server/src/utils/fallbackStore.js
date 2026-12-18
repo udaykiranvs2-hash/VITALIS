@@ -56,6 +56,7 @@ const mapToSupabaseRow = (data) => {
     id: data.id ? String(data.id) : (data._id ? String(data._id) : generateId()),
     name: data.name || '',
     email: normalizeEmail(data.email),
+    password_hash: data.passwordHash || data.password_hash || 'supabase-auth',
     auth_provider: data.authProvider || data.auth_provider || 'email',
     role: data.role || 'user',
     profile: data.profile || {},

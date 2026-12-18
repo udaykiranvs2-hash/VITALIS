@@ -46,7 +46,10 @@ export const fetchProfile = () => apiClient.get('/user/profile');
 export const updateProfile = (data) => apiClient.put('/user/profile', data);
 export const changePassword = (data) => apiClient.put('/user/password', data);
 export const submitSymptomCheck = (data) => apiClient.post('/symptoms/assess', data);
+export const fetchSymptomCatalog = () => apiClient.get('/symptoms/catalog');
 export const fetchSymptomHistory = () => apiClient.get('/symptoms/history');
+export const deleteSymptomHistoryItem = (id) => apiClient.delete(`/symptoms/history/${id}`);
+export const deleteSymptomHistoryBatch = (ids) => apiClient.delete('/symptoms/history', { data: { ids } });
 export const analyzeReport = (data) => {
   if (typeof FormData !== 'undefined' && data instanceof FormData) {
     return apiClient.post('/health/report', data, { headers: { 'Content-Type': 'multipart/form-data' } });

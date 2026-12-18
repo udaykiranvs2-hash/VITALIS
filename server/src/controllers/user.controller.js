@@ -42,7 +42,7 @@ export const changePassword = async (req, res) => {
     return res.status(404).json({ message: 'User not found.' });
   }
 
-  if (!user.passwordHash) {
+  if (!user.passwordHash || user.passwordHash === 'supabase-auth') {
     return res.status(400).json({ message: 'Password changes are managed through Supabase Auth.' });
   }
 

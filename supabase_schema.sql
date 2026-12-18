@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS public.users (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Ensure columns exist if table was created from an earlier version of this schema
+-- Ensure columns exist and allow Supabase Auth users without local password_hash
+ALTER TABLE public.users ALTER COLUMN password_hash DROP NOT NULL;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS auth_provider TEXT DEFAULT 'email';
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
@@ -49,3 +50,7 @@ USING (auth.uid()::text = user_id);
 CREATE POLICY "Users can insert their own symptom history" 
 ON public.symptom_history FOR INSERT 
 WITH CHECK (auth.uid()::text = user_id);
+
+CREATE POLICY "Users can delete their own symptom history"
+ON public.symptom_history FOR DELETE
+USING (auth.uid()::text = user_id);

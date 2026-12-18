@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { fetchHistory } from '../api/api.js';
+import { fetchHistory, fetchSymptomHistory } from '../api/api.js';
 import Loader from '../components/Loader.jsx';
+import Toast from '../components/Toast.jsx';
+import SymptomHistoryPanel from '../components/SymptomHistoryPanel.jsx';
 
 function HistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialFilter = searchParams.get('type') || searchParams.get('filter') || 'all';
   const [activeTab, setActiveTab] = useState(initialFilter);
   const [history, setHistory] = useState({ reports: [] });
+  const [symptomHistory, setSymptomHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
 
   useEffect(() => {
     const typeParam = searchParams.get('type') || searchParams.get('filter');
@@ -22,8 +26,18 @@ function HistoryPage() {
     const loadHistory = async () => {
       setLoading(true);
       try {
-        const response = await fetchHistory();
-        setHistory(response.data);
+        const [healthRes, symptomRes] = await Promise.allSettled([
+          fetchHistory(),
+          fetchSymptomHistory()
+        ]);
+        if (healthRes.status === 'fulfilled') {
+          setHistory(healthRes.value.data);
+        } else if (symptomRes.status !== 'fulfilled') {
+          setError('Unable to load health history.');
+        }
+        if (symptomRes.status === 'fulfilled') {
+          setSymptomHistory(Array.isArray(symptomRes.value.data) ? symptomRes.value.data : []);
+        }
       } catch {
         setError('Unable to load health history.');
       } finally {
@@ -48,11 +62,14 @@ function HistoryPage() {
   const getHeadingText = () => {
     if (activeTab === 'xray') return 'X-Ray Analysis History';
     if (activeTab === 'report') return 'Report Analysis History';
+    if (activeTab === 'symptoms') return 'Symptom Check History';
     return 'Track records and report summaries.';
   };
 
   return (
     <div className="feature-page">
+      <Toast message={toast} onClose={() => setToast('')} />
+
       <div className="section-header">
         <div>
           <p className="eyebrow">
@@ -60,6 +77,8 @@ function HistoryPage() {
               ? 'X-Ray History'
               : activeTab === 'report'
               ? 'Report Analysis History'
+              : activeTab === 'symptoms'
+              ? 'Symptom History'
               : 'Health History'}
           </p>
           <h1>{getHeadingText()}</h1>
@@ -73,6 +92,13 @@ function HistoryPage() {
             onClick={() => handleTabChange('all')}
           >
             All History
+          </button>
+          <button
+            type="button"
+            className={`secondary-button ${activeTab === 'symptoms' ? 'active-tab' : ''}`}
+            onClick={() => handleTabChange('symptoms')}
+          >
+            🩺 Symptom Checks ({symptomHistory.length})
           </button>
           <button
             type="button"
@@ -95,8 +121,15 @@ function HistoryPage() {
         <Loader label="Loading health history…" />
       ) : error ? (
         <p className="form-message error">{error}</p>
+      ) : activeTab === 'symptoms' ? (
+        <SymptomHistoryPanel
+          historyList={symptomHistory}
+          loading={false}
+          onHistoryChange={setSymptomHistory}
+          onToast={setToast}
+        />
       ) : (
-        <div className="timeline-grid">
+        <div className="timeline-grid" style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
           <section>
             <h2>
               {activeTab === 'xray'
@@ -138,6 +171,18 @@ function HistoryPage() {
               </p>
             )}
           </section>
+
+          {activeTab === 'all' && (
+            <section>
+              <h2>Past Symptom Assessments</h2>
+              <SymptomHistoryPanel
+                historyList={symptomHistory}
+                loading={false}
+                onHistoryChange={setSymptomHistory}
+                onToast={setToast}
+              />
+            </section>
+          )}
         </div>
       )}
     </div>
