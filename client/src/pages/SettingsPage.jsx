@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import Toast from '../components/Toast.jsx';
 
@@ -24,8 +24,8 @@ function SettingsPage({ darkMode, onToggleTheme }) {
       await changePassword({ currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword });
       setToast('Password updated successfully.');
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch {
-      setToast('Unable to update password.');
+    } catch (err) {
+      setToast(err?.message || 'Unable to update password.');
     } finally {
       setLoading(false);
     }

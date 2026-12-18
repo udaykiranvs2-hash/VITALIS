@@ -13,6 +13,9 @@ function ForgotPasswordPage() {
     setLoading(true);
     setError('');
     try {
+      if (!supabase) {
+        throw new Error('Authentication service is not configured.');
+      }
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: window.location.origin + '/reset-password',
       });

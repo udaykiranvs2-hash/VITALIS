@@ -43,6 +43,7 @@ app.use('/api/auth', authLimiter);
 app.use('/api/assistant', aiLimiter);
 app.use('/api/symptoms/assess', aiLimiter);
 app.use('/api/health/report', aiLimiter);
+app.use('/api/health/xray', aiLimiter);
 app.use('/api', apiLimiter);
 
 // Main API Routes

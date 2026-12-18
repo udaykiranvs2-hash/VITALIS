@@ -24,7 +24,7 @@ export default function LogoutModal() {
   const handleConfirmLogout = async () => {
     closeLogoutModal();
     await logout();
-    navigate('/login');
+    navigate('/');
   };
 
   return (

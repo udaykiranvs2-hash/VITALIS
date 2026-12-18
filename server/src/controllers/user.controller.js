@@ -1,4 +1,4 @@
-﻿import bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { findUserById, updateUser } from '../utils/fallbackStore.js';
 
 const sanitizeProfile = (user) => ({
@@ -40,6 +40,10 @@ export const changePassword = async (req, res) => {
   const user = await findUserById(req.userId);
   if (!user) {
     return res.status(404).json({ message: 'User not found.' });
+  }
+
+  if (!user.passwordHash) {
+    return res.status(400).json({ message: 'Password changes are managed through Supabase Auth.' });
   }
 
   const isValid = await bcrypt.compare(currentPassword, user.passwordHash);

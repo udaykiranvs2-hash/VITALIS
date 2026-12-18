@@ -9,6 +9,10 @@ export const protect = async (req, res, next) => {
 
   const token = authHeader.split(' ')[1];
 
+  if (!supabase) {
+    return res.status(503).json({ message: 'Authentication service is not configured.' });
+  }
+
   try {
     const { data: { user }, error } = await supabase.auth.getUser(token);
     if (error || !user) {

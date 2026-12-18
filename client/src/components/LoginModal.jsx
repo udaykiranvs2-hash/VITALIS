@@ -33,12 +33,16 @@ function LoginModal() {
     setMessage('');
     setError('');
 
-    const emailVal = (form.email || 'user@example.com').trim().toLowerCase();
-    const passVal = form.password || 'password123';
+    const emailVal = form.email.trim().toLowerCase();
+    const passVal = form.password;
 
-    await login({ email: emailVal, password: passVal });
-    handleClose();
-    navigate('/app');
+    try {
+      await login({ email: emailVal, password: passVal });
+      handleClose();
+      navigate('/app');
+    } catch (err) {
+      setMessage(err?.message || 'Unable to sign in. Please check your credentials.');
+    }
   };
 
   return (

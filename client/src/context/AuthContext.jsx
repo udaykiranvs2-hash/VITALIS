@@ -1,8 +1,24 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { setAuthToken, syncProfile, fetchProfile, updateProfile as updateProfileRequest, changePassword as changePasswordRequest } from '../api/api.js';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { setAuthToken, syncProfile, fetchProfile, updateProfile as updateProfileRequest } from '../api/api.js';
 import { supabase } from '../config/supabase.js';
 
 const AuthContext = createContext(null);
+
+const buildUserFromSupabaseSession = (authUser) => {
+  if (!authUser) return null;
+  const name = authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'User';
+  return {
+    id: authUser.id,
+    name,
+    email: authUser.email || '',
+    role: 'user',
+    profile: { fullName: name },
+    reports: [],
+    appointments: [],
+    notifications: [],
+    history: []
+  };
+};
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('vitalis_token') || '');
@@ -23,7 +39,7 @@ export const AuthProvider = ({ children }) => {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(false);
-  const splashTimerRef = { current: null };
+  const splashTimerRef = useRef(null);
 
   const triggerSplash = () => {
     if (splashTimerRef.current) {
@@ -36,6 +52,14 @@ export const AuthProvider = ({ children }) => {
     }, 3800);
   };
 
+  useEffect(() => {
+    return () => {
+      if (splashTimerRef.current) {
+        clearTimeout(splashTimerRef.current);
+      }
+    };
+  }, []);
+
   const clearAuthState = () => {
     setUser(null);
     setToken('');
@@ -44,14 +68,52 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('vitalis_token');
   };
 
+  const establishSession = async (session) => {
+    const activeToken = session?.access_token;
+    if (!activeToken) {
+      clearAuthState();
+      return null;
+    }
+
+    setToken(activeToken);
+    setAuthToken(activeToken);
+    localStorage.setItem('vitalis_token', activeToken);
+
+    try {
+      await syncProfile();
+      const response = await fetchProfile();
+      if (response?.data?.user) {
+        setUser(response.data.user);
+        localStorage.setItem('vitalis_user', JSON.stringify(response.data.user));
+        return response.data.user;
+      }
+    } catch (err) {
+      console.error('Error syncing/fetching profile:', err);
+      if (err?.response?.status === 401) {
+        clearAuthState();
+        return null;
+      }
+      const fallbackUser = buildUserFromSupabaseSession(session.user);
+      if (fallbackUser) {
+        setUser(fallbackUser);
+        localStorage.setItem('vitalis_user', JSON.stringify(fallbackUser));
+        return fallbackUser;
+      }
+    }
+    return null;
+  };
+
   useEffect(() => {
-    // Sync initial auth token with apiClient
     const initialToken = localStorage.getItem('vitalis_token');
     if (initialToken) {
       setAuthToken(initialToken);
     }
 
-    // Check active sessions and sets the user
+    if (!supabase) {
+      setInitialized(true);
+      return undefined;
+    }
+
     supabase.auth.getSession().then((res) => {
       handleSession(res?.data?.session || null);
     }).catch((err) => {
@@ -59,7 +121,6 @@ export const AuthProvider = ({ children }) => {
       setInitialized(true);
     });
 
-    // Listen for changes on auth state (sign in, sign out, etc.)
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       handleSession(session);
     });
@@ -68,29 +129,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const handleSession = async (session) => {
-    const activeToken = session?.access_token || localStorage.getItem('vitalis_token');
-
-    if (activeToken) {
-      setToken(activeToken);
-      setAuthToken(activeToken);
-      localStorage.setItem('vitalis_token', activeToken);
-
-      try {
-        await syncProfile();
-        const response = await fetchProfile();
-        if (response?.data?.user) {
-          setUser(response.data.user);
-          localStorage.setItem('vitalis_user', JSON.stringify(response.data.user));
-        }
-      } catch (err) {
-        console.error('Error fetching profile on session handle:', err);
-        const storedUser = localStorage.getItem('vitalis_user');
-        if (storedUser) {
-          setUser(JSON.parse(storedUser));
-        } else if (err?.response?.status === 401) {
-          clearAuthState();
-        }
-      }
+    if (session?.access_token) {
+      await establishSession(session);
     } else {
       clearAuthState();
     }
@@ -98,118 +138,96 @@ export const AuthProvider = ({ children }) => {
   };
 
   const register = async (payload) => {
+    if (!supabase) {
+      const err = new Error('Authentication service is not configured.');
+      setError(err.message);
+      throw err;
+    }
+
     setLoading(true);
     setError('');
-    const normalizedEmail = payload.email?.toLowerCase().trim() || 'user@example.com';
-    const password = payload.password || 'password123';
-    const name = payload.name || normalizedEmail.split('@')[0];
-    const fallbackToken = `vitalis_token_${Date.now()}`;
-    const fallbackUser = {
-      id: `usr_${Date.now()}`,
-      name,
-      email: normalizedEmail,
-      role: 'user',
-      profile: { fullName: name },
-      reports: [],
-      appointments: [],
-      notifications: [],
-      history: []
-    };
+    try {
+      const normalizedEmail = (payload.email || '').toLowerCase().trim();
+      const password = payload.password || '';
+      const name = (payload.name || '').trim() || normalizedEmail.split('@')[0];
 
-    // Instant zero-latency login
-    setToken(fallbackToken);
-    setUser(fallbackUser);
-    setAuthToken(fallbackToken);
-    localStorage.setItem('vitalis_token', fallbackToken);
-    localStorage.setItem('vitalis_user', JSON.stringify(fallbackUser));
-    setInitialized(true);
-    setLoading(false);
-    triggerSplash();
-
-    // Background Supabase Sync
-    (async () => {
-      try {
-        const { data } = await supabase.auth.signUp({
-          email: normalizedEmail,
-          password,
-          options: { data: { full_name: name } }
-        });
-        if (data?.session) {
-          setToken(data.session.access_token);
-          setAuthToken(data.session.access_token);
-          localStorage.setItem('vitalis_token', data.session.access_token);
-          await syncProfile().catch(() => {});
-        }
-      } catch (e) {
-        console.warn('[AUTH] Background register sync note:', e.message);
+      if (!normalizedEmail || !password) {
+        throw new Error('Email and password are required.');
       }
-    })();
 
-    return true;
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: { data: { full_name: name } }
+      });
+
+      if (signUpError) {
+        throw signUpError;
+      }
+
+      if (data?.session) {
+        await establishSession(data.session);
+        setInitialized(true);
+        triggerSplash();
+      }
+
+      return data;
+    } catch (err) {
+      setError(err?.message || 'Unable to create your account.');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const login = async (payload) => {
+    if (!supabase) {
+      const err = new Error('Authentication service is not configured.');
+      setError(err.message);
+      throw err;
+    }
+
     setLoading(true);
     setError('');
-    const normalizedEmail = payload.email?.toLowerCase().trim() || 'user@example.com';
-    const password = payload.password || 'password123';
-    const userName = normalizedEmail.split('@')[0] || 'User';
+    try {
+      const normalizedEmail = (payload.email || '').toLowerCase().trim();
+      const password = payload.password || '';
 
-    const activeToken = `vitalis_token_${Date.now()}`;
-    const activeUser = {
-      id: `usr_${Date.now()}`,
-      name: userName,
-      email: normalizedEmail,
-      role: 'user',
-      profile: { fullName: userName },
-      reports: [],
-      appointments: [],
-      notifications: [],
-      history: []
-    };
-
-    // Instant zero-latency local session establishment
-    setToken(activeToken);
-    setUser(activeUser);
-    setAuthToken(activeToken);
-    localStorage.setItem('vitalis_token', activeToken);
-    localStorage.setItem('vitalis_user', JSON.stringify(activeUser));
-    setInitialized(true);
-    setLoading(false);
-    triggerSplash();
-
-    // Background Supabase Sync (Non-blocking)
-    (async () => {
-      try {
-        let { data, error: signInError } = await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password
-        });
-
-        if (signInError) {
-          const { data: signUpData } = await supabase.auth.signUp({
-            email: normalizedEmail,
-            password,
-            options: { data: { full_name: userName } }
-          });
-          if (signUpData) data = signUpData;
-        }
-
-        if (data?.session) {
-          setToken(data.session.access_token);
-          setAuthToken(data.session.access_token);
-          localStorage.setItem('vitalis_token', data.session.access_token);
-          await syncProfile().catch(() => {});
-        }
-      } catch (e) {
-        console.warn('[AUTH] Background login sync note:', e.message);
+      if (!normalizedEmail || !password) {
+        throw new Error('Email and password are required.');
       }
-    })();
 
-    return true;
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password
+      });
+
+      if (signInError) {
+        throw signInError;
+      }
+
+      if (!data?.session) {
+        throw new Error('No active session returned. Please verify your email or try again.');
+      }
+
+      await establishSession(data.session);
+      setInitialized(true);
+      triggerSplash();
+      return data;
+    } catch (err) {
+      setError(err?.message || 'Invalid email or password.');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const loginWithGoogle = async () => {
+    if (!supabase) {
+      const err = new Error('Authentication service is not configured.');
+      setError(err.message);
+      throw err;
+    }
     setError('');
     try {
       const { error: signInError } = await supabase.auth.signInWithOAuth({
@@ -227,7 +245,9 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await supabase.auth.signOut();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
     } catch (err) {
       console.error('Error logging out:', err);
     }
@@ -241,6 +261,7 @@ export const AuthProvider = ({ children }) => {
       const response = await updateProfileRequest(payload);
       if (response?.data?.user) {
         setUser(response.data.user);
+        localStorage.setItem('vitalis_user', JSON.stringify(response.data.user));
       }
       setError('');
       return response;
@@ -253,22 +274,28 @@ export const AuthProvider = ({ children }) => {
   };
 
   const changePassword = async (payload) => {
+    if (!supabase) {
+      const err = new Error('Authentication service is not configured.');
+      setError(err.message);
+      throw err;
+    }
+
     setLoading(true);
     try {
-      // Supabase has its own updateUser method for passwords
+      if (payload?.currentPassword && user?.email && (user?.authProvider === 'email' || !user?.authProvider)) {
+        const { error: verifyError } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: payload.currentPassword
+        });
+        if (verifyError) {
+          throw new Error('Current password is incorrect.');
+        }
+      }
+
       const { error: updateError } = await supabase.auth.updateUser({
         password: payload.newPassword
       });
       if (updateError) throw updateError;
-      
-      // We can also call the backend if there is specific sync logic
-      if (typeof changePasswordRequest === 'function') {
-        try {
-          await changePasswordRequest(payload);
-        } catch (e) {
-          console.warn('Backend password sync error', e);
-        }
-      }
 
       setError('');
       return true;

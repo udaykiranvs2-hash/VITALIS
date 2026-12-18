@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   name TEXT,
   email TEXT UNIQUE NOT NULL,
   password_hash TEXT,
+  auth_provider TEXT DEFAULT 'email',
   role TEXT DEFAULT 'user',
   profile JSONB DEFAULT '{}'::jsonb,
   reports JSONB DEFAULT '[]'::jsonb,
@@ -13,8 +14,15 @@ CREATE TABLE IF NOT EXISTS public.users (
   notifications JSONB DEFAULT '[]'::jsonb,
   history JSONB DEFAULT '[]'::jsonb,
   reset_token TEXT,
-  reset_token_expires BIGINT
+  reset_token_expires BIGINT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Ensure columns exist if table was created from an earlier version of this schema
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS auth_provider TEXT DEFAULT 'email';
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 
 -- Enable RLS (Row Level Security) as per Supabase security best practices.
 -- Since the Node.js backend uses the SUPABASE_SERVICE_ROLE_KEY, it will automatically bypass RLS.

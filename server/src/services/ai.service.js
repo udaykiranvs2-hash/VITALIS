@@ -139,7 +139,7 @@ export const buildLocalSymptomAssessment = ({ age, gender, symptoms = [], durati
 
 export const buildSymptomAssessment = async ({ age, gender, symptoms = [], duration, severity, medicalHistory = [], allergies = [], medications = [] }) => {
   if (ai) {
-    const models = ['gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+    const models = [process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
     for (const modelName of models) {
       try {
         const symptomsList = Array.isArray(symptoms) ? symptoms.join(', ') : symptoms;
@@ -430,7 +430,7 @@ export const analyzeReportDocument = async ({
 
   // 2. Try Gemini Multi-Model Fallbacks if AI is configured
   if (ai) {
-    const models = ['gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+    const models = [process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
 
     const promptText = `Act as an expert AI medical diagnostic assistant and clinical report analyzer. Analyze the attached medical diagnostic report / clinical document (which may be a digital PDF, printed lab report, scanned image, or handwritten doctor's note/prescription).
 
@@ -643,7 +643,7 @@ export const analyzeXrayImage = async ({ fileName = 'Uploaded X-ray', mimeType =
   const resolvedMime = mimeType || (fileName.match(/\.png$/i) ? 'image/png' : 'image/jpeg');
 
   if (ai && buffer) {
-    const models = [process.env.GEMINI_MODEL || 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'];
+    const models = [process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
     for (const modelName of models) {
       try {
         const response = await ai.models.generateContent({

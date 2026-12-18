@@ -31,7 +31,7 @@ export class LLMProvider {
  * Fully supports structured JSON mode and system instructions.
  */
 export class GeminiLLMProvider extends LLMProvider {
-  constructor(apiKey, model = 'gemini-1.5-flash') {
+  constructor(apiKey, model = 'gemini-3.6-flash') {
     super();
     this.apiKey = apiKey;
     this.model = model;

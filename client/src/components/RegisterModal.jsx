@@ -6,6 +6,7 @@ function RegisterModal() {
   const { isRegisterModalOpen, closeRegisterModal, openLoginModal, register, loginWithGoogle, loading, error, setError } = useAuth();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [message, setMessage] = useState('');
+  const [isSuccessMessage, setIsSuccessMessage] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -19,6 +20,7 @@ function RegisterModal() {
 
   const handleClose = () => {
     setMessage('');
+    setIsSuccessMessage(false);
     setError('');
     closeRegisterModal();
   };
@@ -26,15 +28,18 @@ function RegisterModal() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setMessage('');
+    setIsSuccessMessage(false);
     try {
       const data = await register(form);
       if (!data?.session) {
+        setIsSuccessMessage(true);
         setMessage('Registration successful! Please check your email to verify your account before signing in.');
         return;
       }
       handleClose();
       navigate('/app');
     } catch (err) {
+      setIsSuccessMessage(false);
       setMessage(err.message || 'Unable to create your account.');
     }
   };
@@ -55,7 +60,11 @@ function RegisterModal() {
           <label>Full name<input name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required autoComplete="name" /></label>
           <label>Email address<input type="email" name="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required autoComplete="email" /></label>
           <label>Password<input type="password" name="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required minLength={8} autoComplete="new-password" /></label>
-          {(message || error) && <p className="form-message error">{message || error}</p>}
+          {(message || error) && (
+            <p className={`form-message ${isSuccessMessage ? 'success' : 'error'}`}>
+              {message || error}
+            </p>
+          )}
           <button type="submit" className="primary-button login-modal-submit" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
           <div style={{ textAlign: 'center', margin: '1rem 0', color: '#666', fontSize: '0.9rem' }}>or</div>
           <button type="button" className="secondary-button" onClick={loginWithGoogle} disabled={loading} style={{ width: '100%', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

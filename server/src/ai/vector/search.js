@@ -30,6 +30,10 @@ export class VectorStore {
       throw new Error('[VectorSearch] Invalid search query.');
     }
 
+    if (!supabase) {
+      return [];
+    }
+
     try {
       // 1. Generate embedding for the search query
       const [queryEmbedding] = await this.embeddingProvider.generateEmbeddings([query]);
@@ -63,7 +67,7 @@ export class VectorStore {
    * @param {Array<{diseaseId: string, type: string, text: string, embedding: number[]}>} chunksWithEmbeddings
    */
   async storeChunks(chunksWithEmbeddings) {
-    if (!chunksWithEmbeddings || chunksWithEmbeddings.length === 0) return;
+    if (!chunksWithEmbeddings || chunksWithEmbeddings.length === 0 || !supabase) return;
     
     const rows = chunksWithEmbeddings.map(c => ({
       disease_id: c.diseaseId,

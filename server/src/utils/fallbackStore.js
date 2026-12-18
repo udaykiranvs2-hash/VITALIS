@@ -68,6 +68,25 @@ const mapToSupabaseRow = (data) => {
   };
 };
 
+const mapPartialSupabaseUpdates = (updates) => {
+  const patch = { updated_at: new Date().toISOString() };
+  if (updates.name !== undefined) patch.name = updates.name;
+  if (updates.email !== undefined) patch.email = normalizeEmail(updates.email);
+  if (updates.authProvider !== undefined || updates.auth_provider !== undefined) {
+    patch.auth_provider = updates.authProvider ?? updates.auth_provider;
+  }
+  if (updates.role !== undefined) patch.role = updates.role;
+  if (updates.profile !== undefined) patch.profile = updates.profile;
+  if (updates.reports !== undefined) patch.reports = updates.reports;
+  if (updates.appointments !== undefined) patch.appointments = updates.appointments;
+  if (updates.notifications !== undefined) patch.notifications = updates.notifications;
+  if (updates.history !== undefined) patch.history = updates.history;
+  if (updates.passwordHash !== undefined || updates.password_hash !== undefined) {
+    patch.password_hash = updates.passwordHash ?? updates.password_hash;
+  }
+  return patch;
+};
+
 const toUserRecord = (data) => {
   const idStr = data.id ? String(data.id) : (data._id ? String(data._id) : generateId());
   return {
@@ -239,16 +258,38 @@ export const findUserByResetToken = async (token) => {
   return memUser ? mapSupabaseUser(memUser) : null;
 };
 
+const stripMissingMetaColumns = (obj) => {
+  const { auth_provider, created_at, updated_at, ...rest } = obj;
+  return rest;
+};
+
+const isMissingOptionalColumnError = (err) => {
+  const msg = err?.message || '';
+  return (
+    msg.includes('auth_provider') ||
+    msg.includes('created_at') ||
+    msg.includes('updated_at')
+  );
+};
+
 export const createUser = async (data) => {
   const row = mapToSupabaseRow(data);
 
   if (isSupabaseConnected()) {
     try {
-      const { data: created, error } = await supabase
+      let { data: created, error } = await supabase
         .from('users')
         .insert([row])
         .select()
         .single();
+
+      if (error && isMissingOptionalColumnError(error)) {
+        ({ data: created, error } = await supabase
+          .from('users')
+          .insert([stripMissingMetaColumns(row)])
+          .select()
+          .single());
+      }
 
       if (error) {
         console.warn('[SUPABASE STORE] createUser insert note:', error.message);
@@ -269,16 +310,30 @@ export const createUser = async (data) => {
 export const updateUser = async (id, updates) => {
   if (!id) return null;
   const targetId = String(id);
-  const patchData = mapToSupabaseRow({ ...updates, id: targetId });
+  const patchData = mapPartialSupabaseUpdates(updates);
 
   if (isSupabaseConnected()) {
     try {
-      const { data: updated, error } = await supabase
+      let { data: updated, error } = await supabase
         .from('users')
         .update(patchData)
         .eq('id', targetId)
         .select()
         .maybeSingle();
+
+      if (error && isMissingOptionalColumnError(error)) {
+        const strippedPatch = stripMissingMetaColumns(patchData);
+        if (Object.keys(strippedPatch).length > 0) {
+          ({ data: updated, error } = await supabase
+            .from('users')
+            .update(strippedPatch)
+            .eq('id', targetId)
+            .select()
+            .maybeSingle());
+        } else {
+          error = null;
+        }
+      }
 
       if (error) {
         console.warn('[SUPABASE STORE] updateUser patch note:', error.message);

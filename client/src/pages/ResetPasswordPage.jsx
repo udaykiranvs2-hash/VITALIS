@@ -21,6 +21,9 @@ function ResetPasswordPage() {
     }
     setLoading(true);
     try {
+      if (!supabase) {
+        throw new Error('Authentication service is not configured.');
+      }
       const { error: resetError } = await supabase.auth.updateUser({ password });
       if (resetError) throw resetError;
       

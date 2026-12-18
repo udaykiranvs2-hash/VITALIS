@@ -40,8 +40,8 @@ export default function ReportAnalyzerPage() {
       setToast('Please upload a PDF, JPG, JPEG, or PNG medical report.');
       return;
     }
-    if (selected.size > 10 * 1024 * 1024) {
-      setToast('Please choose a file smaller than 10 MB.');
+    if (selected.size > 5 * 1024 * 1024) {
+      setToast('Please choose a file smaller than 5 MB.');
       return;
     }
     setFile(selected);
@@ -211,7 +211,7 @@ export default function ReportAnalyzerPage() {
               )}
             </div>
 
-            <small className="report-format-hint">Supports PDF, JPG, JPEG, PNG (Max 10MB)</small>
+            <small className="report-format-hint">Supports PDF, JPG, JPEG, PNG (Max 5MB)</small>
           </div>
         </div>
 

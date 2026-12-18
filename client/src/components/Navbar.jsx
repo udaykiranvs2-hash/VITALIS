@@ -8,9 +8,9 @@ import './Navbar.css';
 const APP_ROUTES = [
   { label: 'Home', path: '/app', icon: 'HeartPulse', keywords: ['home', 'dashboard', 'main', 'start', 'overview'] },
   { label: 'Symptom Checker', path: '/app/symptoms', icon: 'Activity', keywords: ['symptom', 'checker', 'symptoms', 'check symptoms', 'diagnose', 'illness', 'sick', 'pain', 'fever', 'disease'] },
-  { label: 'Report Analysis', path: '/app/report', icon: 'FileText', keywords: ['report', 'analysis', 'lab', 'blood test', 'medical report', 'document', 'pdf', 'upload report', 'lab results'] },
+  { label: 'Report Analysis', path: '/app/reports', icon: 'FileText', keywords: ['report', 'analysis', 'lab', 'blood test', 'medical report', 'document', 'pdf', 'upload report', 'lab results'] },
   { label: 'X-ray Analysis', path: '/app/xray', icon: 'Scan', keywords: ['xray', 'x-ray', 'x ray', 'scan', 'radiology', 'chest xray', 'bone', 'image analysis', 'imaging'] },
-  { label: 'Cost Estimator', path: '/app/cost', icon: 'DollarSign', keywords: ['cost', 'estimator', 'price', 'fee', 'estimate', 'treatment cost', 'hospital cost', 'expense', 'budget', 'how much'] },
+  { label: 'Cost Estimator', path: '/app/cost-estimator', icon: 'DollarSign', keywords: ['cost', 'estimator', 'price', 'fee', 'estimate', 'treatment cost', 'hospital cost', 'expense', 'budget', 'how much'] },
   { label: 'Find Doctors', path: '/app/doctors', icon: 'Users', keywords: ['doctor', 'doctors', 'specialist', 'physician', 'cardiologist', 'dermatologist', 'find doctor', 'book appointment', 'appointment', 'consult', 'neurology'] },
   { label: 'Health History', path: '/app/history', icon: 'History', keywords: ['history', 'past', 'records', 'consultations', 'past appointments', 'timeline', 'health records', 'previous'] },
   { label: 'Medicine Info', path: '/app/medicine', icon: 'Pill', keywords: ['medicine', 'drug', 'medication', 'pill', 'tablet', 'prescription', 'pharma', 'dosage', 'side effects'] },
